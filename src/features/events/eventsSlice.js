@@ -1,101 +1,38 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createSlice } from '@reduxjs/toolkit';
 import * as eventService from '../../services/eventLogic';
-import { buildUser } from '../../policies/authorization';
+import { addAsyncCases, createRoleThunk } from '../../store/asyncThunkUtils';
+import { unwrapData } from '../../utils/payload';
 
-export const loadEvents = createAsyncThunk(
-  'events/loadEvents',
-  async (userRole, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.fetchEvents(user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const loadEvents = createRoleThunk('events/loadEvents', (_userRole, user) =>
+  eventService.fetchEvents(user)
 );
 
-export const saveEvent = createAsyncThunk(
-  'events/saveEvent',
-  async ({ event, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.createEvent(event, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const saveEvent = createRoleThunk('events/saveEvent', ({ event }, user) =>
+  eventService.createEvent(event, user)
 );
 
-export const updateEvent = createAsyncThunk(
-  'events/updateEvent',
-  async ({ event, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.updateEvent(event, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const updateEvent = createRoleThunk('events/updateEvent', ({ event }, user) =>
+  eventService.updateEvent(event, user)
 );
 
-export const deleteEvent = createAsyncThunk(
-  'events/deleteEvent',
-  async ({ eventId, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.deleteEvent(eventId, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const deleteEvent = createRoleThunk('events/deleteEvent', ({ eventId }, user) =>
+  eventService.deleteEvent(eventId, user)
 );
 
-export const appendActivity = createAsyncThunk(
-  'events/appendActivity',
-  async ({ eventId, activity, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.addActivity(eventId, activity, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const appendActivity = createRoleThunk('events/appendActivity', ({ eventId, activity }, user) =>
+  eventService.addActivity(eventId, activity, user)
 );
 
-export const updateActivity = createAsyncThunk(
-  'events/updateActivity',
-  async ({ eventId, activity, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.updateActivity(eventId, activity, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const updateActivity = createRoleThunk('events/updateActivity', ({ eventId, activity }, user) =>
+  eventService.updateActivity(eventId, activity, user)
 );
 
-export const deleteActivity = createAsyncThunk(
-  'events/deleteActivity',
-  async ({ eventId, activityId, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.deleteActivity(eventId, activityId, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const deleteActivity = createRoleThunk('events/deleteActivity', ({ eventId, activityId }, user) =>
+  eventService.deleteActivity(eventId, activityId, user)
 );
 
-export const loadEventById = createAsyncThunk(
-  'events/loadEventById',
-  async ({ eventId, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.fetchEventById(eventId, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const loadEventById = createRoleThunk('events/loadEventById', ({ eventId }, user) =>
+  eventService.fetchEventById(eventId, user)
 );
 
 const initialState = {
@@ -104,121 +41,51 @@ const initialState = {
   error: null,
 };
 
+function replaceEvent(state, action) {
+  const updatedEvent = unwrapData(action.payload);
+  const index = state.items.findIndex((item) => item.id === updatedEvent.id);
+  if (index >= 0) {
+    state.items[index] = updatedEvent;
+  }
+}
+
 const eventsSlice = createSlice({
   name: 'events',
   initialState,
   reducers: {},
   extraReducers: (builder) => {
-    builder
-      .addCase(loadEvents.pending, (state) => {
-        state.status = 'loading';
-        state.error = null;
-      })
-      .addCase(loadEvents.fulfilled, (state, action) => {
-        state.status = 'succeeded';
+    addAsyncCases(builder, loadEvents, {
+      pendingStatus: 'loading',
+      onFulfilled: (state, action) => {
         state.items = action.payload;
-      })
-      .addCase(loadEvents.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(saveEvent.pending, (state) => {
-        state.status = 'saving';
-        state.error = null;
-      })
-      .addCase(saveEvent.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        const payload = action.payload?.data ?? action.payload;
-        state.items.push(payload);
-      })
-      .addCase(saveEvent.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(updateEvent.pending, (state) => {
-        state.status = 'saving';
-        state.error = null;
-      })
-      .addCase(updateEvent.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        const updatedEvent = action.payload?.data ?? action.payload;
-        const index = state.items.findIndex((item) => item.id === updatedEvent.id);
-        if (index >= 0) {
-          state.items[index] = updatedEvent;
-        }
-      })
-      .addCase(updateEvent.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(deleteEvent.pending, (state) => {
-        state.status = 'saving';
-        state.error = null;
-      })
-      .addCase(deleteEvent.fulfilled, (state, action) => {
-        state.status = 'succeeded';
+      },
+    });
+
+    addAsyncCases(builder, saveEvent, {
+      pendingStatus: 'saving',
+      onFulfilled: (state, action) => {
+        state.items.push(unwrapData(action.payload));
+      },
+    });
+
+    addAsyncCases(builder, updateEvent, { pendingStatus: 'saving', onFulfilled: replaceEvent });
+
+    addAsyncCases(builder, deleteEvent, {
+      pendingStatus: 'saving',
+      onFulfilled: (state, action) => {
         const deletedId = action.payload?.data?.deletedId ?? action.payload;
         state.items = state.items.filter((event) => event.id !== deletedId);
-      })
-      .addCase(deleteEvent.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(appendActivity.pending, (state) => {
-        state.status = 'saving';
-        state.error = null;
-      })
-      .addCase(appendActivity.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        const updatedEvent = action.payload?.data ?? action.payload;
-        const index = state.items.findIndex((item) => item.id === updatedEvent.id);
-        if (index >= 0) {
-          state.items[index] = updatedEvent;
-        }
-      })
-      .addCase(appendActivity.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(updateActivity.pending, (state) => {
-        state.status = 'saving';
-        state.error = null;
-      })
-      .addCase(updateActivity.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        const updatedEvent = action.payload?.data ?? action.payload;
-        const index = state.items.findIndex((item) => item.id === updatedEvent.id);
-        if (index >= 0) {
-          state.items[index] = updatedEvent;
-        }
-      })
-      .addCase(updateActivity.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(deleteActivity.pending, (state) => {
-        state.status = 'saving';
-        state.error = null;
-      })
-      .addCase(deleteActivity.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        const updatedEvent = action.payload?.data ?? action.payload;
-        const index = state.items.findIndex((item) => item.id === updatedEvent.id);
-        if (index >= 0) {
-          state.items[index] = updatedEvent;
-        }
-      })
-      .addCase(deleteActivity.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(loadEventById.pending, (state) => {
-        state.status = 'loading';
-        state.error = null;
-      })
-      .addCase(loadEventById.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        const event = action.payload?.data ?? action.payload;
+      },
+    });
+
+    addAsyncCases(builder, appendActivity, { pendingStatus: 'saving', onFulfilled: replaceEvent });
+    addAsyncCases(builder, updateActivity, { pendingStatus: 'saving', onFulfilled: replaceEvent });
+    addAsyncCases(builder, deleteActivity, { pendingStatus: 'saving', onFulfilled: replaceEvent });
+
+    addAsyncCases(builder, loadEventById, {
+      pendingStatus: 'loading',
+      onFulfilled: (state, action) => {
+        const event = unwrapData(action.payload);
         if (!event) return;
         const index = state.items.findIndex((item) => item.id === event.id);
         if (index >= 0) {
@@ -226,11 +93,8 @@ const eventsSlice = createSlice({
         } else {
           state.items.push(event);
         }
-      })
-      .addCase(loadEventById.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      });
+      },
+    });
   },
 });
 
