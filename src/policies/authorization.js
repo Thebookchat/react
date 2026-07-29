@@ -21,5 +21,9 @@ export function buildUser(role = 'viewer') {
 }
 
 export function canPerformAction(action, user) {
+  if (!user?.role) {
+    return false;
+  }
+
   return rolePolicy[user.role]?.includes(action) ?? false;
 }

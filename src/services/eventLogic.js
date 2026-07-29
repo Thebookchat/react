@@ -13,22 +13,52 @@ function createEventRecord(event) {
   };
 }
 
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
+  const url = `${API_BASE_URL}${path}`;
+  const method = options.method ?? 'GET';
+
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+  } catch (error) {
+    throw new Error(`${method} ${url} could not reach the server`, { cause: error });
+  }
 
   if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new Error(payload.error || 'Request failed');
+    const message = await readErrorMessage(response);
+    throw new ApiError(`${message} (${method} ${url} → ${response.status})`, response.status);
   }
 
   if (response.status === 204) {
     return null;
   }
 
-  return response.json();
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error(`${method} ${url} returned a response that is not valid JSON`, { cause: error });
+  }
+}
+
+async function readErrorMessage(response) {
+  const body = await response.text().catch(() => '');
+
+  try {
+    return JSON.parse(body).error || response.statusText || 'Request failed';
+  } catch {
+    return body || response.statusText || 'Request failed';
+  }
 }
 
 export async function fetchEvents(user) {

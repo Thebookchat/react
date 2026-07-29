@@ -1,101 +1,49 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as eventService from '../../services/eventLogic';
 import { buildUser } from '../../policies/authorization';
+import { logError, toErrorMessage } from '../../utils/errors';
 
-export const loadEvents = createAsyncThunk(
-  'events/loadEvents',
-  async (userRole, { rejectWithValue }) => {
+function createEventThunk(typePrefix, work) {
+  return createAsyncThunk(typePrefix, async (arg, { rejectWithValue }) => {
     try {
-      const user = buildUser(userRole);
-      return await eventService.fetchEvents(user);
+      return await work(arg);
     } catch (error) {
-      return rejectWithValue(error.message);
+      logError(typePrefix, error);
+      return rejectWithValue(toErrorMessage(error));
     }
-  }
+  });
+}
+
+export const loadEvents = createEventThunk('events/loadEvents', (userRole) =>
+  eventService.fetchEvents(buildUser(userRole))
 );
 
-export const saveEvent = createAsyncThunk(
-  'events/saveEvent',
-  async ({ event, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.createEvent(event, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const saveEvent = createEventThunk('events/saveEvent', ({ event, userRole }) =>
+  eventService.createEvent(event, buildUser(userRole))
 );
 
-export const updateEvent = createAsyncThunk(
-  'events/updateEvent',
-  async ({ event, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.updateEvent(event, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const updateEvent = createEventThunk('events/updateEvent', ({ event, userRole }) =>
+  eventService.updateEvent(event, buildUser(userRole))
 );
 
-export const deleteEvent = createAsyncThunk(
-  'events/deleteEvent',
-  async ({ eventId, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.deleteEvent(eventId, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const deleteEvent = createEventThunk('events/deleteEvent', ({ eventId, userRole }) =>
+  eventService.deleteEvent(eventId, buildUser(userRole))
 );
 
-export const appendActivity = createAsyncThunk(
-  'events/appendActivity',
-  async ({ eventId, activity, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.addActivity(eventId, activity, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const appendActivity = createEventThunk('events/appendActivity', ({ eventId, activity, userRole }) =>
+  eventService.addActivity(eventId, activity, buildUser(userRole))
 );
 
-export const updateActivity = createAsyncThunk(
-  'events/updateActivity',
-  async ({ eventId, activity, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.updateActivity(eventId, activity, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const updateActivity = createEventThunk('events/updateActivity', ({ eventId, activity, userRole }) =>
+  eventService.updateActivity(eventId, activity, buildUser(userRole))
 );
 
-export const deleteActivity = createAsyncThunk(
-  'events/deleteActivity',
-  async ({ eventId, activityId, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.deleteActivity(eventId, activityId, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const deleteActivity = createEventThunk('events/deleteActivity', ({ eventId, activityId, userRole }) =>
+  eventService.deleteActivity(eventId, activityId, buildUser(userRole))
 );
 
-export const loadEventById = createAsyncThunk(
-  'events/loadEventById',
-  async ({ eventId, userRole }, { rejectWithValue }) => {
-    try {
-      const user = buildUser(userRole);
-      return await eventService.fetchEventById(eventId, user);
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
+export const loadEventById = createEventThunk('events/loadEventById', ({ eventId, userRole }) =>
+  eventService.fetchEventById(eventId, buildUser(userRole))
 );
 
 const initialState = {
@@ -120,7 +68,7 @@ const eventsSlice = createSlice({
       })
       .addCase(loadEvents.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(saveEvent.pending, (state) => {
         state.status = 'saving';
@@ -133,7 +81,7 @@ const eventsSlice = createSlice({
       })
       .addCase(saveEvent.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(updateEvent.pending, (state) => {
         state.status = 'saving';
@@ -149,7 +97,7 @@ const eventsSlice = createSlice({
       })
       .addCase(updateEvent.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(deleteEvent.pending, (state) => {
         state.status = 'saving';
@@ -162,7 +110,7 @@ const eventsSlice = createSlice({
       })
       .addCase(deleteEvent.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(appendActivity.pending, (state) => {
         state.status = 'saving';
@@ -178,7 +126,7 @@ const eventsSlice = createSlice({
       })
       .addCase(appendActivity.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(updateActivity.pending, (state) => {
         state.status = 'saving';
@@ -194,7 +142,7 @@ const eventsSlice = createSlice({
       })
       .addCase(updateActivity.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(deleteActivity.pending, (state) => {
         state.status = 'saving';
@@ -210,7 +158,7 @@ const eventsSlice = createSlice({
       })
       .addCase(deleteActivity.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       })
       .addCase(loadEventById.pending, (state) => {
         state.status = 'loading';
@@ -229,7 +177,7 @@ const eventsSlice = createSlice({
       })
       .addCase(loadEventById.rejected, (state, action) => {
         state.status = 'failed';
-        state.error = action.payload || action.error.message;
+        state.error = action.payload ?? action.error?.message ?? 'Unknown error';
       });
   },
 });
