@@ -13,10 +13,20 @@ function createEventRecord(event) {
   };
 }
 
-async function request(path, options = {}) {
+function authHeaders(user) {
+  const token = import.meta.env?.VITE_API_TOKEN;
+
+  return {
+    'Content-Type': 'application/json',
+    'X-User-Role': user.role,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+async function request(path, user, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers: { ...authHeaders(user), ...(options.headers || {}) },
   });
 
   if (!response.ok) {
@@ -36,7 +46,7 @@ export async function fetchEvents(user) {
     throw new Error('You are not allowed to view events.');
   }
 
-  return request('/');
+  return request('/', user);
 }
 
 export async function fetchEventById(eventId, user) {
@@ -44,7 +54,7 @@ export async function fetchEventById(eventId, user) {
     throw new Error('You are not allowed to view event details.');
   }
 
-  return request(`/${eventId}`);
+  return request(`/${eventId}`, user);
 }
 
 export async function createEvent(event, user) {
@@ -52,7 +62,7 @@ export async function createEvent(event, user) {
     throw new Error('You are not allowed to create events.');
   }
 
-  return request('/', {
+  return request('/', user, {
     method: 'POST',
     body: JSON.stringify(createEventRecord(event)),
   });
@@ -63,7 +73,7 @@ export async function updateEvent(updatedEvent, user) {
     throw new Error('You are not allowed to update events.');
   }
 
-  return request(`/${updatedEvent.id}`, {
+  return request(`/${updatedEvent.id}`, user, {
     method: 'PUT',
     body: JSON.stringify({
       title: updatedEvent.title,
@@ -78,7 +88,7 @@ export async function deleteEvent(eventId, user) {
     throw new Error('You are not allowed to delete events.');
   }
 
-  return request(`/${eventId}`, { method: 'DELETE' });
+  return request(`/${eventId}`, user, { method: 'DELETE' });
 }
 
 export async function addActivity(eventId, activity, user) {
@@ -86,7 +96,7 @@ export async function addActivity(eventId, activity, user) {
     throw new Error('You are not allowed to add activities.');
   }
 
-  return request(`/${eventId}/activities`, {
+  return request(`/${eventId}/activities`, user, {
     method: 'POST',
     body: JSON.stringify(activity),
   });
@@ -97,7 +107,7 @@ export async function updateActivity(eventId, activity, user) {
     throw new Error('You are not allowed to update activities.');
   }
 
-  return request(`/${eventId}/activities/${activity.id}`, {
+  return request(`/${eventId}/activities/${activity.id}`, user, {
     method: 'PUT',
     body: JSON.stringify({
       title: activity.title,
@@ -111,5 +121,5 @@ export async function deleteActivity(eventId, activityId, user) {
     throw new Error('You are not allowed to delete activities.');
   }
 
-  return request(`/${eventId}/activities/${activityId}`, { method: 'DELETE' });
+  return request(`/${eventId}/activities/${activityId}`, user, { method: 'DELETE' });
 }

@@ -68,3 +68,20 @@ This section has moved here: [https://vitejs.dev/guide/build.html](https://vitej
 ### Troubleshooting
 
 This section has moved here: [https://vitejs.dev/guide/troubleshooting.html](https://vitejs.dev/guide/troubleshooting.html)
+
+## API security configuration
+
+The API (`npm run server`) enforces its role policy server-side. Configuration is via
+environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated origin allowlist. |
+| `ORGANIZER_API_TOKEN` / `VIEWER_API_TOKEN` | unset | Bearer tokens mapped to a role. When either is set, tokens are the only accepted credential. |
+| `VITE_API_TOKEN` | unset | Bearer token the frontend sends with every request. |
+| `EXPOSE_SQL_TRACE` | on outside production | Include the executed SQL and parameters in responses for the flow visualizer. |
+| `EVENTS_DB_PATH` | `server/data/events.sqlite` | SQLite database location. |
+
+Without tokens the API reads the requested role from the `X-User-Role` header, which is
+unauthenticated and intended only for the local demo. In production (`NODE_ENV=production`)
+requests without a valid bearer token are rejected with `401`.
