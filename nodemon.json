@@ -1,0 +1,5 @@
+{
+  "watch": ["server.ts", "server/src"],
+  "ext": "ts,json",
+  "exec": "tsx server.ts"
+}

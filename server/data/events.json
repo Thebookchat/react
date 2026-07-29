@@ -1,0 +1,69 @@
+{
+  "events": [
+    {
+      "id": "event-1785349857309",
+      "title": "Test event",
+      "date": "2026-08-01",
+      "location": "Office",
+      "activities": [
+        {
+          "id": "activity-1785349857309-0",
+          "title": "Demo",
+          "description": "Try the API"
+        }
+      ]
+    },
+    {
+      "id": "event-1785350119891",
+      "title": "Test",
+      "date": "2026-07-30",
+      "location": "Houston",
+      "activities": [
+        {
+          "id": "activity-1785350119891-0",
+          "title": "Texas",
+          "description": "texas"
+        }
+      ]
+    },
+    {
+      "id": "event-1785350405126",
+      "title": "Test",
+      "date": "2026-07-29",
+      "location": "Houston",
+      "activities": [
+        {
+          "id": "activity-1785350405126-0",
+          "title": "Texas",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "id": "event-1785350556194",
+      "title": "Texas",
+      "date": "2026-07-29",
+      "location": "Houston",
+      "activities": [
+        {
+          "id": "activity-1785350556194-0",
+          "title": "Texas",
+          "description": "Texas"
+        }
+      ]
+    },
+    {
+      "id": "event-1785351289459",
+      "title": "tesr",
+      "date": "2026-07-29",
+      "location": "hou",
+      "activities": [
+        {
+          "id": "activity-1785351289459-0",
+          "title": "houston",
+          "description": "houston"
+        }
+      ]
+    }
+  ]
+}
