@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import fs from 'node:fs';
 import path from 'node:path';
 
 export interface ActivityRecord {
@@ -33,8 +34,13 @@ export class SqliteEventDao {
 
   constructor(private readonly filePath: string) {
     this.filePath = path.resolve(filePath);
-    this.db = new Database(this.filePath);
-    this.initialize();
+    try {
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      this.db = new Database(this.filePath);
+      this.initialize();
+    } catch (error) {
+      throw new Error(`Unable to open the events database at ${this.filePath}`, { cause: error });
+    }
   }
 
   async findAll(): Promise<EventRecord[]> {

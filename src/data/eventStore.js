@@ -9,11 +9,14 @@ export async function loadEvents() {
   try {
     return JSON.parse(raw);
   } catch (error) {
-    console.error('Failed to parse events from storage', error);
-    return [];
+    throw new Error(`Stored events under "${STORAGE_KEY}" are corrupted`, { cause: error });
   }
 }
 
 export async function saveEvents(events) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  } catch (error) {
+    throw new Error(`Unable to persist events under "${STORAGE_KEY}"`, { cause: error });
+  }
 }

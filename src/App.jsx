@@ -10,6 +10,7 @@ import {
   updateActivity,
   deleteActivity,
 } from './controllers/eventController';
+import { logError, toErrorMessage } from './utils/errors';
 
 const defaultEvent = {
   title: '',
@@ -50,7 +51,9 @@ function App() {
   const [stagePayloads, setStagePayloads] = useState({});
 
   useEffect(() => {
-    fetchEvents(dispatch, userRole);
+    fetchEvents(dispatch, userRole).catch((error) => {
+      logError('App/fetchEvents', error);
+    });
   }, [dispatch, userRole]);
 
   const selectedEvent = useMemo(
@@ -123,10 +126,11 @@ function App() {
       await logFlowStep('Props', 'Completed');
       return result;
     } catch (err) {
-      const message = err?.message || 'Unexpected error';
+      const message = toErrorMessage(err);
+      logError(`runAction/${name}`, err);
       setFlowError(message);
       await logFlowStep('SQLite', `Operation failed: ${message}`);
-      throw err;
+      return null;
     }
   };
 
@@ -191,13 +195,13 @@ function App() {
     const result = await runAction(
       'Create event',
       async () => {
-        const action = await createEvent(dispatch, eventForm, userRole);
-        const payload = action.payload?.data ?? action.payload ?? action;
-        if (payload?.id) {
-          setSelectedEventId(payload.id);
+        const result = await createEvent(dispatch, eventForm, userRole);
+        const created = result?.data ?? result;
+        if (created?.id) {
+          setSelectedEventId(created.id);
         }
         setEventForm(defaultEvent);
-        return action.payload ?? action;
+        return result;
       },
       {
         props: { event: eventForm },
@@ -225,8 +229,7 @@ function App() {
     await runAction(
       'Update event',
       async () => {
-        const action = await updateEvent(dispatch, { event: { ...selectedEvent, ...editEventForm }, userRole });
-        return action.payload ?? action;
+        return updateEvent(dispatch, { ...selectedEvent, ...editEventForm }, userRole);
       },
       {
         props: { eventId: selectedEvent.id, updates: editEventForm },
@@ -249,9 +252,9 @@ function App() {
     await runAction(
       'Delete event',
       async () => {
-        const action = await deleteEvent(dispatch, selectedEvent.id, userRole);
+        const result = await deleteEvent(dispatch, selectedEvent.id, userRole);
         setSelectedEventId(null);
-        return action.payload ?? action;
+        return result;
       },
       {
         props: { eventId: selectedEvent.id },
@@ -273,14 +276,15 @@ function App() {
       await runAction(
         'Update activity',
         async () => {
-          const action = await updateActivity(dispatch, {
-            eventId: selectedEvent.id,
-            activity: { id: activityEditId, ...activityEditForm },
-            userRole,
-          });
+          const result = await updateActivity(
+            dispatch,
+            selectedEvent.id,
+            { id: activityEditId, ...activityEditForm },
+            userRole
+          );
           setActivityEditId(null);
           setActivityEditForm(emptyActivity);
-          return action.payload ?? action;
+          return result;
         },
         {
           props: { eventId: selectedEvent.id, activityId: activityEditId, updates: activityEditForm },
@@ -296,9 +300,9 @@ function App() {
       await runAction(
         'Add activity',
         async () => {
-          const action = await addActivity(dispatch, selectedEvent.id, activityForm, userRole);
+          const result = await addActivity(dispatch, selectedEvent.id, activityForm, userRole);
           setActivityForm(emptyActivity);
-          return action.payload ?? action;
+          return result;
         },
         {
           props: { eventId: selectedEvent.id, activity: activityForm },
@@ -329,14 +333,10 @@ function App() {
     await runAction(
       'Delete activity',
       async () => {
-        const action = await deleteActivity(dispatch, {
-          eventId: selectedEvent.id,
-          activityId,
-          userRole,
-        });
+        const result = await deleteActivity(dispatch, selectedEvent.id, activityId, userRole);
         setActivityEditId(null);
         setActivityEditForm(emptyActivity);
-        return action.payload ?? action;
+        return result;
       },
       {
         props: { eventId: selectedEvent.id, activityId },

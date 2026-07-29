@@ -136,16 +136,29 @@ export class JsonFileEventDao {
   }
 
   private async readStore(): Promise<{ events: EventRecord[] }> {
+    let existing: string;
     try {
-      const existing = await fs.readFile(this.filePath, 'utf8');
-      const parsed = JSON.parse(existing);
-      return { events: Array.isArray(parsed.events) ? parsed.events : [] };
+      existing = await fs.readFile(this.filePath, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return { events: [] };
       }
       throw error;
     }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(existing);
+    } catch (error) {
+      throw new Error(`Event store at ${this.filePath} contains invalid JSON`, { cause: error });
+    }
+
+    const events = (parsed as { events?: unknown } | null)?.events;
+    if (!Array.isArray(events)) {
+      throw new Error(`Event store at ${this.filePath} is missing an "events" array`);
+    }
+
+    return { events: events as EventRecord[] };
   }
 
   private async writeStore(events: EventRecord[]): Promise<void> {
