@@ -1,26 +1,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-export interface ActivityRecord {
-  id: string;
-  title: string;
-  description: string;
-}
+import {
+  buildActivityRecord,
+  buildEventRecord,
+  type ActivityInput,
+  type ActivityUpdates,
+  type CreateEventInput,
+  type EventRecord,
+  type EventUpdates,
+} from './eventRecords.js';
 
-export interface EventRecord {
-  id: string;
-  title: string;
-  date: string;
-  location: string;
-  activities: ActivityRecord[];
-}
-
-export interface CreateEventInput {
-  title: string;
-  date: string;
-  location: string;
-  activities?: Array<{ title: string; description: string }>;
-}
+export type {
+  ActivityRecord,
+  EventRecord,
+  CreateEventInput,
+} from './eventRecords.js';
 
 export class JsonFileEventDao {
   constructor(private readonly filePath: string) {
@@ -39,13 +34,13 @@ export class JsonFileEventDao {
 
   async create(input: CreateEventInput): Promise<EventRecord> {
     const events = await this.findAll();
-    const event = this.buildEvent(input);
+    const event = buildEventRecord(input);
     events.push(event);
     await this.writeStore(events);
     return event;
   }
 
-  async update(id: string, updates: Partial<Pick<EventRecord, 'title' | 'date' | 'location'>>): Promise<EventRecord | null> {
+  async update(id: string, updates: EventUpdates): Promise<EventRecord | null> {
     const events = await this.findAll();
     const index = events.findIndex((event) => event.id === id);
     if (index === -1) {
@@ -68,25 +63,21 @@ export class JsonFileEventDao {
     return true;
   }
 
-  async addActivity(eventId: string, activity: { title: string; description: string }): Promise<EventRecord | null> {
+  async addActivity(eventId: string, activity: ActivityInput): Promise<EventRecord | null> {
     const events = await this.findAll();
     const event = events.find((item) => item.id === eventId);
     if (!event) {
       return null;
     }
 
-    const activityRecord: ActivityRecord = {
-      id: `activity-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      title: activity.title,
-      description: activity.description,
-    };
+    const activityRecord = buildActivityRecord(activity);
 
     event.activities = [...event.activities, activityRecord];
     await this.writeStore(events);
     return event;
   }
 
-  async updateActivity(eventId: string, activityId: string, updates: Partial<Pick<ActivityRecord, 'title' | 'description'>>): Promise<EventRecord | null> {
+  async updateActivity(eventId: string, activityId: string, updates: ActivityUpdates): Promise<EventRecord | null> {
     const events = await this.findAll();
     const event = events.find((item) => item.id === eventId);
     if (!event) {
@@ -118,21 +109,6 @@ export class JsonFileEventDao {
 
     await this.writeStore(events);
     return event;
-  }
-
-  private buildEvent(input: CreateEventInput): EventRecord {
-    const now = Date.now();
-    return {
-      id: `event-${now}`,
-      title: input.title,
-      date: input.date,
-      location: input.location,
-      activities: (input.activities ?? []).map((activity, index) => ({
-        id: `activity-${now}-${index}`,
-        title: activity.title,
-        description: activity.description,
-      })),
-    };
   }
 
   private async readStore(): Promise<{ events: EventRecord[] }> {

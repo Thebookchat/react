@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import './App.css';
+import { createFieldHandler } from './utils/forms';
+import { unwrapAction, unwrapData } from './utils/payload';
 import {
   fetchEvents,
   createEvent,
@@ -91,8 +93,8 @@ function App() {
       State: context.state || null,
       Hook: context.hook || null,
       Fetch: context.fetch || null,
-      Controller: context.controller || null,
-      'Policy/Auth': context.auth || null,
+      Controller: context.fetch ? { route: context.fetch.url, method: context.fetch.method } : null,
+      'Policy/Auth': { userRole },
       Service: context.service || null,
       'DAO/ORM': null,
       SQLite: null,
@@ -112,7 +114,7 @@ function App() {
       await logFlowStep('SQLite', 'Database returns the final row payload');
       const result = await action();
       const daoPayload = result?.sql ? { sql: result.sql, params: result.params } : null;
-      const sqlitePayload = result?.data ?? result;
+      const sqlitePayload = unwrapData(result);
       const finalPayloads = {
         ...payloads,
         'DAO/ORM': daoPayload,
@@ -130,9 +132,7 @@ function App() {
     }
   };
 
-  const handleEventFormChange = (field) => (event) => {
-    setEventForm((prev) => ({ ...prev, [field]: event.target.value }));
-  };
+  const handleEventFormChange = createFieldHandler(setEventForm);
 
   const handleNewEventActivityChange = (index, field) => (event) => {
     setEventForm((prev) => {
@@ -143,9 +143,7 @@ function App() {
     });
   };
 
-  const handleEditEventChange = (field) => (event) => {
-    setEditEventForm((prev) => ({ ...prev, [field]: event.target.value }));
-  };
+  const handleEditEventChange = createFieldHandler(setEditEventForm);
 
   const renderPayloadDisplay = (payload) => {
     if (payload == null) {
@@ -171,13 +169,9 @@ function App() {
     );
   };
 
-  const handleActivityChange = (field) => (event) => {
-    setActivityForm((prev) => ({ ...prev, [field]: event.target.value }));
-  };
+  const handleActivityChange = createFieldHandler(setActivityForm);
 
-  const handleActivityEditChange = (field) => (event) => {
-    setActivityEditForm((prev) => ({ ...prev, [field]: event.target.value }));
-  };
+  const handleActivityEditChange = createFieldHandler(setActivityEditForm);
 
   const addActivityField = () => {
     setEventForm((prev) => ({
@@ -192,12 +186,12 @@ function App() {
       'Create event',
       async () => {
         const action = await createEvent(dispatch, eventForm, userRole);
-        const payload = action.payload?.data ?? action.payload ?? action;
+        const payload = unwrapData(unwrapAction(action));
         if (payload?.id) {
           setSelectedEventId(payload.id);
         }
         setEventForm(defaultEvent);
-        return action.payload ?? action;
+        return unwrapAction(action);
       },
       {
         props: { event: eventForm },
@@ -211,8 +205,6 @@ function App() {
         },
         hook: { useEffect: 'fetchEvents on mount', useState: ['eventForm', 'userRole'] },
         fetch: { url: '/api/events', method: 'POST', body: eventForm },
-        controller: { route: '/api/events', method: 'POST' },
-        auth: { userRole },
         service: { operation: 'createEvent', input: eventForm },
       }
     );
@@ -226,7 +218,7 @@ function App() {
       'Update event',
       async () => {
         const action = await updateEvent(dispatch, { event: { ...selectedEvent, ...editEventForm }, userRole });
-        return action.payload ?? action;
+        return unwrapAction(action);
       },
       {
         props: { eventId: selectedEvent.id, updates: editEventForm },
@@ -237,8 +229,6 @@ function App() {
         },
         hook: { useEffect: 'selectedEvent sync', useState: ['editEventForm'] },
         fetch: { url: `/api/events/${selectedEvent.id}`, method: 'PUT', body: editEventForm },
-        controller: { route: `/api/events/${selectedEvent.id}`, method: 'PUT' },
-        auth: { userRole },
         service: { operation: 'updateEvent', body: editEventForm },
       }
     );
@@ -251,15 +241,13 @@ function App() {
       async () => {
         const action = await deleteEvent(dispatch, selectedEvent.id, userRole);
         setSelectedEventId(null);
-        return action.payload ?? action;
+        return unwrapAction(action);
       },
       {
         props: { eventId: selectedEvent.id },
         state: { selectedEventId, userRole },
         hook: { useEffect: 'none', useState: ['selectedEventId'] },
         fetch: { url: `/api/events/${selectedEvent.id}`, method: 'DELETE' },
-        controller: { route: `/api/events/${selectedEvent.id}`, method: 'DELETE' },
-        auth: { userRole },
         service: { operation: 'deleteEvent', eventId: selectedEvent.id },
       }
     );
@@ -280,15 +268,13 @@ function App() {
           });
           setActivityEditId(null);
           setActivityEditForm(emptyActivity);
-          return action.payload ?? action;
+          return unwrapAction(action);
         },
         {
           props: { eventId: selectedEvent.id, activityId: activityEditId, updates: activityEditForm },
           state: { selectedEvent, activityEditForm, userRole },
           hook: { useEffect: 'selectedEvent sync', useState: ['activityEditForm'] },
           fetch: { url: `/api/events/${selectedEvent.id}/activities/${activityEditId}`, method: 'PUT', body: activityEditForm },
-          controller: { route: `/api/events/${selectedEvent.id}/activities/${activityEditId}`, method: 'PUT' },
-          auth: { userRole },
           service: { operation: 'updateActivity', body: activityEditForm },
         }
       );
@@ -298,15 +284,13 @@ function App() {
         async () => {
           const action = await addActivity(dispatch, selectedEvent.id, activityForm, userRole);
           setActivityForm(emptyActivity);
-          return action.payload ?? action;
+          return unwrapAction(action);
         },
         {
           props: { eventId: selectedEvent.id, activity: activityForm },
           state: { selectedEvent, activityForm, userRole },
           hook: { useEffect: 'selectedEvent sync', useState: ['activityForm'] },
           fetch: { url: `/api/events/${selectedEvent.id}/activities`, method: 'POST', body: activityForm },
-          controller: { route: `/api/events/${selectedEvent.id}/activities`, method: 'POST' },
-          auth: { userRole },
           service: { operation: 'addActivity', body: activityForm },
         }
       );
@@ -336,15 +320,13 @@ function App() {
         });
         setActivityEditId(null);
         setActivityEditForm(emptyActivity);
-        return action.payload ?? action;
+        return unwrapAction(action);
       },
       {
         props: { eventId: selectedEvent.id, activityId },
         state: { selectedEvent, userRole },
         hook: { useEffect: 'selectedEvent sync', useState: ['selectedEvent'] },
         fetch: { url: `/api/events/${selectedEvent.id}/activities/${activityId}`, method: 'DELETE' },
-        controller: { route: `/api/events/${selectedEvent.id}/activities/${activityId}`, method: 'DELETE' },
-        auth: { userRole },
         service: { operation: 'deleteActivity', activityId },
       }
     );

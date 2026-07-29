@@ -1,32 +1,23 @@
 import Database from 'better-sqlite3';
 import path from 'node:path';
 
-export interface ActivityRecord {
-  id: string;
-  title: string;
-  description: string;
-}
+import {
+  buildActivityRecord,
+  buildEventRecord,
+  type ActivityInput,
+  type ActivityUpdates,
+  type CreateEventInput,
+  type EventRecord,
+  type EventUpdates,
+  type OperationResult,
+} from './eventRecords.js';
 
-export interface EventRecord {
-  id: string;
-  title: string;
-  date: string;
-  location: string;
-  activities: ActivityRecord[];
-}
-
-export interface CreateEventInput {
-  title: string;
-  date: string;
-  location: string;
-  activities?: Array<{ title: string; description: string }>;
-}
-
-export interface OperationResult<T> {
-  data: T;
-  sql: string | string[];
-  params?: unknown;
-}
+export type {
+  ActivityRecord,
+  EventRecord,
+  CreateEventInput,
+  OperationResult,
+} from './eventRecords.js';
 
 export class SqliteEventDao {
   private readonly db: Database.Database;
@@ -112,7 +103,7 @@ export class SqliteEventDao {
   }
 
   async create(input: CreateEventInput): Promise<OperationResult<EventRecord>> {
-    const event = this.buildEvent(input);
+    const event = buildEventRecord(input);
     const insertEventSql = 'INSERT INTO events (id, title, date, location) VALUES (?, ?, ?, ?)';
     const insertActivitySql = 'INSERT INTO activities (id, title, description) VALUES (?, ?, ?)';
     const insertBridgeSql = 'INSERT INTO event_activities (event_id, activity_id) VALUES (?, ?)';
@@ -133,7 +124,7 @@ export class SqliteEventDao {
     return { data: event, sql: [insertEventSql, insertActivitySql, insertBridgeSql], params };
   }
 
-  async update(id: string, updates: Partial<Pick<EventRecord, 'title' | 'date' | 'location'>>): Promise<OperationResult<EventRecord> | null> {
+  async update(id: string, updates: EventUpdates): Promise<OperationResult<EventRecord> | null> {
     const current = await this.findById(id);
     if (!current) {
       return null;
@@ -144,12 +135,7 @@ export class SqliteEventDao {
 
     this.db.prepare(sql).run(...params);
 
-    const updated = await this.findById(id);
-    if (!updated) {
-      return null;
-    }
-
-    return { data: updated, sql, params };
+    return this.resultForEvent(id, sql, params);
   }
 
   async delete(id: string): Promise<OperationResult<{ deletedId: string }> | null> {
@@ -170,17 +156,13 @@ export class SqliteEventDao {
     return { data: { deletedId: id }, sql: sqls, params };
   }
 
-  async addActivity(eventId: string, activity: { title: string; description: string }): Promise<OperationResult<EventRecord> | null> {
+  async addActivity(eventId: string, activity: ActivityInput): Promise<OperationResult<EventRecord> | null> {
     const event = await this.findById(eventId);
     if (!event) {
       return null;
     }
 
-    const activityRecord: ActivityRecord = {
-      id: `activity-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      title: activity.title,
-      description: activity.description,
-    };
+    const activityRecord = buildActivityRecord(activity);
 
     const insertActivitySql = 'INSERT INTO activities (id, title, description) VALUES (?, ?, ?)';
     const insertBridgeSql = 'INSERT INTO event_activities (event_id, activity_id) VALUES (?, ?)';
@@ -191,17 +173,11 @@ export class SqliteEventDao {
       this.db.prepare(insertBridgeSql).run(eventId, activityRecord.id);
     })();
 
-    const updated = await this.findById(eventId);
-    if (!updated) {
-      return null;
-    }
-
-    return { data: updated, sql: [insertActivitySql, insertBridgeSql], params };
+    return this.resultForEvent(eventId, [insertActivitySql, insertBridgeSql], params);
   }
 
-  async updateActivity(eventId: string, activityId: string, updates: Partial<Pick<ActivityRecord, 'title' | 'description'>>): Promise<OperationResult<EventRecord> | null> {
-    const existing = this.db.prepare('SELECT 1 FROM event_activities WHERE event_id = ? AND activity_id = ?').get(eventId, activityId);
-    if (!existing) {
+  async updateActivity(eventId: string, activityId: string, updates: ActivityUpdates): Promise<OperationResult<EventRecord> | null> {
+    if (!this.hasActivity(eventId, activityId)) {
       return null;
     }
 
@@ -210,17 +186,11 @@ export class SqliteEventDao {
 
     this.db.prepare(sql).run(...params);
 
-    const updated = await this.findById(eventId);
-    if (!updated) {
-      return null;
-    }
-
-    return { data: updated, sql, params };
+    return this.resultForEvent(eventId, sql, params);
   }
 
   async deleteActivity(eventId: string, activityId: string): Promise<OperationResult<EventRecord> | null> {
-    const existing = this.db.prepare('SELECT 1 FROM event_activities WHERE event_id = ? AND activity_id = ?').get(eventId, activityId);
-    if (!existing) {
+    if (!this.hasActivity(eventId, activityId)) {
       return null;
     }
 
@@ -232,27 +202,28 @@ export class SqliteEventDao {
       this.db.prepare(sqls[1]).run(activityId);
     })();
 
+    return this.resultForEvent(eventId, sqls, params);
+  }
+
+  private hasActivity(eventId: string, activityId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare('SELECT 1 FROM event_activities WHERE event_id = ? AND activity_id = ?')
+        .get(eventId, activityId)
+    );
+  }
+
+  private async resultForEvent(
+    eventId: string,
+    sql: string | string[],
+    params: unknown
+  ): Promise<OperationResult<EventRecord> | null> {
     const updated = await this.findById(eventId);
     if (!updated) {
       return null;
     }
 
-    return { data: updated, sql: sqls, params };
-  }
-
-  private buildEvent(input: CreateEventInput): EventRecord {
-    const now = Date.now();
-    return {
-      id: `event-${now}`,
-      title: input.title,
-      date: input.date,
-      location: input.location,
-      activities: (input.activities ?? []).map((activity, index) => ({
-        id: `activity-${now}-${index}`,
-        title: activity.title,
-        description: activity.description,
-      })),
-    };
+    return { data: updated, sql, params };
   }
 
   private initialize(): void {

@@ -6,6 +6,7 @@ import {
   appendActivity as appendActivityThunk,
   updateActivity as updateActivityThunk,
   deleteActivity as deleteActivityThunk,
+  loadEventById as loadEventByIdThunk,
 } from '../features/events/eventsSlice';
 
 export function fetchEvents(dispatch, userRole) {
